@@ -1,6 +1,5 @@
 playground/
 build/
-Makefile
 data
 view/.venv
 view/uv.lock

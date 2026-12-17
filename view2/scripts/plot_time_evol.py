@@ -93,14 +93,3 @@ ax.set_ylabel("E [nK]")
 plt.savefig(out_name / "E_of_t.pdf")
 if verbose:
     plt.show()
-
-
-# for num in sorted(names):
-# psi = prs.Spatial_quantity3D(names[num])
-# psi.values = np.abs(psi.values)**2
-# psi.values *= conv.dens2mum
-# psixy = prs.Spatial_quantity2D(psi, (0, 1))
-# fig, ax = plt.subplots()
-# ax = mplt.plot2D(psixy, ax=ax)
-# plt.suptitle(f"step {num}")
-# plt.show()
