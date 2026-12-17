@@ -28,7 +28,7 @@ for dirnum, dirname in enumerate(dirnames[:-1]):
     n_part = f90nml.read(proj_root / dirname /
                          "input.nml")["system_params"]["n_part"]
     grid_dims = f90nml.read(proj_root / dirname /
-                            "input.nml")["system_params"]["n_part"]
+                            "input.nml")["grid_params"]["N"]
     box_size = f90nml.read(proj_root / dirname /
                            "input.nml")["grid_params"]["box_size"]
 

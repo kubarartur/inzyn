@@ -14,7 +14,11 @@ all: $(TARGETS)
 print:
 	@echo $(PICKLEFILES)
 
-$(TARGETS): %: ./img/%/re/E_of_t.pdf ./img/%/gs/converg.pdf ./img/%/comp/vdd_classic_vs_quant.pdf
+$(TARGETS): %: ./img/%/re/E_of_t.pdf ./img/%/gs/converg.pdf ./img/%/comp/vdd_classic_vs_quant.pdf ./img/%/pot/V_ext.pdf
+
+./img/%/pot/V_ext.pdf: ./data/parsed/%/ground_seek_runs.pickle ./data/parsed/%/time_evol_runs.pickle ./scripts/plot_vdd_compar.py | directory
+	mkdir -p $(@D) 
+	uv run ./scripts/plot_v_ext.py $(wordlist 1,2,$^) $(@D)
 
 ./img/%/comp/vdd_classic_vs_quant.pdf: ./data/parsed/%/time_evol_runs.pickle ./scripts/plot_vdd_compar.py | directory
 	mkdir -p $(@D) 

@@ -37,6 +37,8 @@ for dirnum, dirname in enumerate(dirnames[:-1]):
 
     psi = ru.Spatial_quantity3D(proj_root / dirname / "psi_init")
 
+    V_ext = ru.Spatial_quantity3D(proj_root / dirname / "V_ext")
+
     energies = cl.customLoad(dirname / "E_of_n")
     contact = cl.customLoad(proj_root / dirname / "contact_of_n")
     contact_ext = cl.customLoad(proj_root / dirname / "contact_ext_of_n")
@@ -72,6 +74,7 @@ for dirnum, dirname in enumerate(dirnames[:-1]):
             "kinetic": kinetic,
             "dipole": dipole
         },
+        "V_ext": V_ext,
         "saved_states": {0: deepcopy(psi)}})
 
     for name in glob.glob(str(proj_root / dirname) + "/real_step*.bin"):
