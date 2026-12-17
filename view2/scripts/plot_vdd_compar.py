@@ -1,3 +1,5 @@
+from time import sleep
+
 import numpy as np
 import itertools
 
@@ -40,33 +42,47 @@ xl = np.array(xl)
 vdd_quant = [run["energies"]["dipole"] for run in runs]
 vdd_quant = list(itertools.chain.from_iterable(vdd_quant))
 vdd_quant = np.array(vdd_quant)
-vdd_quant = np.real(vdd_quant*conv.hartree_to_nK)
+vdd_quant = np.real(vdd_quant)*conv.hartree_to_nK/n_part
 
 vcont_quant = [run["energies"]["contact"] for run in runs]
 vcont_quant = list(itertools.chain.from_iterable(vcont_quant))
 vcont_quant = np.array(vcont_quant)
-vcont_quant = np.real(vcont_quant*conv.hartree_to_nK)
+vcont_quant = np.real(vcont_quant)*conv.hartree_to_nK/n_part
 
 vcont_ext_quant = [run["energies"]["contact_ext"] for run in runs]
 vcont_ext_quant = list(itertools.chain.from_iterable(vcont_ext_quant))
 vcont_ext_quant = np.array(vcont_ext_quant)
-vcont_ext_quant = np.real(vcont_ext_quant*conv.hartree_to_nK)
+vcont_ext_quant = np.real(vcont_ext_quant)*conv.hartree_to_nK/n_part
 
-vdd_classic = evalVdd(xr - xl, droplet_height, n_part)
+vdd_classic = \
+    evalVdd(xr - xl, droplet_height, n_part)*conv.hartree_to_nK/n_part
+
+# add zero timestep at [0] for loop simplicity then ignore later
+timestamps = [[0]]
+for run in runs:
+    timestamps.append(np.arange(run["n_steps"] + 1)*run["timestep"]
+                      + timestamps[-1][-1])
+
+timestamps = timestamps[1:]
+timestamps = np.concatenate(timestamps)*conv.jat_to_ms
+
+print(f"timestapms are: {timestamps}")
+print(f"shape of timestapms is: {timestamps.shape}")
+print(f"shape of Vdd is: {vdd_quant.shape}")
 
 # ==========================================
 # plot quantum vdd against contact
 # ==========================================
-
 fig, ax = plt.subplots()
-ax.plot(np.arange(xr.shape[0]), vdd_quant - vdd_quant[0],
-        label="vdd")
-ax.plot(np.arange(xr.shape[0]), vcont_quant - vcont_quant[0],
-        label="kontakt")
-ax.plot(np.arange(xr.shape[0]), vcont_ext_quant - vcont_ext_quant[0],
-        label="kontakt ext")
+ax.plot(timestamps, vdd_quant - vdd_quant[0],
+        label=r"$V_\text{{dd}}$")
+ax.plot(timestamps, vcont_quant - vcont_quant[0],
+        label=r"$V_\text{{cont.}}$")
+ax.plot(timestamps, vcont_ext_quant - vcont_ext_quant[0],
+        label=r"$V_\text{{cont. ext.}}$")
 
 plt.legend()
+ax.set(xlabel="czas [ms]", ylabel="V / liczba cząstek [nK]")
 plt.savefig(out_name / "vdd_vs_cont_cont_ext.pdf")
 if verbose:
     plt.show()
