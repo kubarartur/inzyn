@@ -55,7 +55,7 @@ vcont_ext_quant = np.array(vcont_ext_quant)
 vcont_ext_quant = np.real(vcont_ext_quant)*conv.hartree_to_nK/n_part
 
 vdd_classic = \
-    evalVdd(xr - xl, droplet_height, n_part)*conv.hartree_to_nK/n_part
+    evalVdd(xr - xl, droplet_height, n_part)/n_part
 
 # add zero timestep at [0] for loop simplicity then ignore later
 timestamps = [[0]]
@@ -75,14 +75,14 @@ print(f"shape of Vdd is: {vdd_quant.shape}")
 # ==========================================
 fig, ax = plt.subplots()
 ax.plot(timestamps, vdd_quant - vdd_quant[0],
-        label=r"$V_\text{{dd}}$")
+        label=r"$E_\text{{dd}}$")
 ax.plot(timestamps, vcont_quant - vcont_quant[0],
-        label=r"$V_\text{{cont.}}$")
+        label=r"$E_\text{{cont.}}$")
 ax.plot(timestamps, vcont_ext_quant - vcont_ext_quant[0],
-        label=r"$V_\text{{cont. ext.}}$")
+        label=r"$E_\text{{cont. ext.}}$")
 
 plt.legend(loc="lower left")
-ax.set(xlabel="czas [ms]", ylabel="V / liczba cząstek [nK]")
+ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")
 
 ax2 = ax.twinx()
 ax2.plot(timestamps, xr - xl, linestyle="--", color="gray")
@@ -98,7 +98,7 @@ if verbose:
     plt.show()
 
 # ===============================================
-# plot classical vdd against quantum
+# plot classical vdd against quantum (unused)
 # ===============================================
 fig, ax = plt.subplots()
 ax.plot(np.arange(xr.shape[0]), vdd_classic - vdd_classic[0],
@@ -112,31 +112,21 @@ if verbose:
     plt.show()
 
 # ===============================================
-# plot classical vdd against quantum vdd+cont
-# ===============================================
-fig, ax = plt.subplots()
-ax.plot(np.arange(xr.shape[0]), vdd_classic - vdd_classic[0],
-        label="klasycznie")
-ax.plot(np.arange(xr.shape[0]),
-        vdd_quant - vdd_quant[0] + vcont_quant - vcont_quant[0],
-        label="kwantowo")
-
-plt.legend()
-plt.savefig(out_name / "vdd_classic_vs_quant_vdd_vcont.pdf")
-if verbose:
-    plt.show()
-
-# ===============================================
 # plot classical vdd against quantum vdd+cont+cont_ext
 # ===============================================
 fig, ax = plt.subplots()
-ax.plot(np.arange(xr.shape[0]), vdd_classic - vdd_classic[0],
-        label="klasycznie")
-ax.plot(np.arange(xr.shape[0]),
+ax.plot(timestamps,
+        vdd_classic - vdd_classic[0],
+        label=fr"$E_{{\text{{dd, classic;}} h={droplet_height}}}$")
+ax.plot(timestamps,
         vdd_quant - vdd_quant[0] + vcont_quant - vcont_quant[0],
-        label="kwantowo")
+        label=r"$E_\text{dd} + E_\text{kont.}$")
+ax.plot(timestamps,
+        vdd_quant - vdd_quant[0],
+        label=r"$E_\text{dd}$")
 
-plt.legend()
-plt.savefig(out_name / "vdd_classic_vs_quant_vdd_vcont.pdf")
+plt.legend(loc="upper left")
+ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")
+plt.savefig(out_name / "vdd_classic_vs_quant_both.pdf")
 if verbose:
     plt.show()
