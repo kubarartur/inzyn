@@ -11,3 +11,5 @@ in.batch
 *.out
 euler_runs/
 refference
+uv.lock
+view_old
