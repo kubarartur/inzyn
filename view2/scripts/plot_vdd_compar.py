@@ -81,8 +81,18 @@ ax.plot(timestamps, vcont_quant - vcont_quant[0],
 ax.plot(timestamps, vcont_ext_quant - vcont_ext_quant[0],
         label=r"$V_\text{{cont. ext.}}$")
 
-plt.legend()
+plt.legend(loc="lower left")
 ax.set(xlabel="czas [ms]", ylabel="V / liczba cząstek [nK]")
+
+ax2 = ax.twinx()
+ax2.plot(timestamps, xr - xl, linestyle="--", color="gray")
+ax2.set_ylabel(r"Odległość między dropletami $[\mu m]$")
+
+# make the y axis gray
+ax2.grid(False)
+ax2.tick_params(axis="y", colors="gray")
+ax2.spines["right"].set_color("gray")
+ax2.yaxis.label.set_color("gray")
 plt.savefig(out_name / "vdd_vs_cont_cont_ext.pdf")
 if verbose:
     plt.show()
