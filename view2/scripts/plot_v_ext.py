@@ -83,7 +83,7 @@ for i, dim in enumerate(grid_gs):
     else:
         middles.append(slice(int(shap/2), int(shap/2)+1, None))
 
-labels = [r"$V_x$", r"$V_y$", r"$V_z$"]
+labels = [r"$V_{x;~t<0}$", r"$V_y$", r"$V_z$"]
 fig, ax = plt.subplots()
 for i in range(3):
     reduced = V_ext_gs.values[*middles[:i], :, *middles[i+1:]]
@@ -111,8 +111,18 @@ ax.plot(x[0], reduced[masks[0]], color="black", linestyle="--",
         label=r"$V_{x;~t\geq 0}$")
 
 
-ax.set(xlabel=r"odpowiedni kierunek [$\mu$m]", ylabel="potencjał [nK]")
+ax.set(xlabel=r"wartość składowej położenia w odpowiednim kierunku [$\mu$m]",
+       ylabel="potencjał [nK]")
 plt.legend()
 plt.savefig(out_name / "V_ext_crosses.pdf")
 if verbose:
     plt.show()
+
+# ===================================================================
+# plot pancake
+# ===================================================================
+
+for i, rx in enumerate(x[0]):
+    for j, ry in enumerate(x[1]):
+        for k, rz in enumerate(x[2]):
+            pass
