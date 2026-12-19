@@ -30,6 +30,8 @@ program ground_seek
     complex(wp), allocatable :: ext(:)
     complex(wp), allocatable :: kinetic(:)
     complex(wp), allocatable :: dipole(:)
+    complex(wp), allocatable :: dipole_right(:)
+    complex(wp), allocatable :: dipole_left(:)
 
     argc = command_argument_count()
     if (argc < 1 .or. argc > 1) then
@@ -55,6 +57,8 @@ program ground_seek
     allocate (ext(0:sol%real_steps_todo))
     allocate (kinetic(0:sol%real_steps_todo))
     allocate (dipole(0:sol%real_steps_todo))
+    allocate (dipole_left(0:sol%real_steps_todo))
+    allocate (dipole_right(0:sol%real_steps_todo))
 
     allocate (r_right(3, 0:sol%real_steps_todo))
     allocate (r_left(3, 0:sol%real_steps_todo))
@@ -67,7 +71,8 @@ program ground_seek
 
     call H%find_E(gr, sys, energies(0), &
                   contact=contact(0), contact_ext=contact_ext(0), &
-                  ext=ext(0), kinetic=kinetic(0), dipole=dipole(0))
+                  ext=ext(0), kinetic=kinetic(0), dipole=dipole(0), &
+                  dipole_inner_left=dipole_left(0), dipole_inner_right=dipole_right(0))
 
 
     call r_info(gr, sys%psi(halfx:endx, :, halfz:halfz), [halfx-1, 0, halfz],&
@@ -96,7 +101,8 @@ program ground_seek
 
         call H%find_E(gr, sys, energies(i), &
                       contact=contact(i), contact_ext=contact_ext(i), &
-                      ext=ext(i), kinetic=kinetic(i), dipole=dipole(i))
+                      ext=ext(i), kinetic=kinetic(i), dipole=dipole(i), &
+                      dipole_inner_left=dipole_left(i), dipole_inner_right=dipole_right(i))
 
 
         call r_info(gr, sys%psi(halfx:endx, :, halfz:halfz), [halfx-1, 0, halfz],&
@@ -122,6 +128,8 @@ program ground_seek
     call write_arr(out_dir_name//"ext_of_n", ext)
     call write_arr(out_dir_name//"kinetic_of_n", kinetic)
     call write_arr(out_dir_name//"dipole_of_n", dipole)
+    call write_arr(out_dir_name//"dipole_left_of_n", dipole_left)
+    call write_arr(out_dir_name//"dipole_right_of_n", dipole_right)
 
     call write_arr(out_dir_name//"r_right_of_n", r_right)
     call write_arr(out_dir_name//"r_left_of_n", r_left)

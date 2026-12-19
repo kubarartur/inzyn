@@ -103,7 +103,9 @@ contains
     end subroutine apply_HGPe
 
     subroutine energy_HGPe(H, gr, sys, E, no_recalc, &
-                           contact, contact_ext, dipole, kinetic, ext)
+                           contact, contact_ext, dipole, kinetic, ext, &
+                           dipole_inner_left, dipole_inner_right)
+
         class(H_GPe), intent(inout) :: H
         type(grid_params), intent(in) :: gr
         type(system), intent(in) :: sys
@@ -114,6 +116,8 @@ contains
         complex(wp), optional, intent(out) :: dipole
         complex(wp), optional, intent(out) :: kinetic
         complex(wp), optional, intent(out) :: ext
+        complex(wp), optional, intent(out) :: dipole_inner_left
+        complex(wp), optional, intent(out) :: dipole_inner_right
 
         type(system) :: sys_copy
         real(wp) :: dV
@@ -174,6 +178,46 @@ contains
             E = E + dipole
         else
             E = E + dV*0.5*sum(H%vdd*H%n)
+        end if
+
+        !self dipole-dipole potential of the left droplet
+        if (present(dipole_inner_left)) then
+            block
+                integer :: half_x
+                type(H_GPe) :: H_left
+
+                half_x = size(H%n, 1)/2
+                !this points to refactor needed
+                !now quick and dirty, wrong abstraction level
+                H_left%n = H%n(1:half_x, :, :)
+                allocate (H_left%vdd, source=H%vdd(1:half_x, :, :))
+
+                !grid dims not matching the density, in H
+                !this though abuses the fact that grid dims is not used
+                call V_dd(H_left, gr)
+                dipole_inner_left = dV*0.5*sum(H_left%vdd*H_left%n)
+            end block
+        end if
+
+        !self dipole-dipole potential of the right droplet
+        if (present(dipole_inner_right)) then
+            block
+                integer :: half_x
+                integer :: end_x
+                type(H_GPe) :: H_right
+
+                half_x = size(H%n, 1)/2
+                end_x = size(H%n, 1)
+                !this points to refactor needed
+                !now quick and dirty, wrong abstraction level
+                H_right%n = H%n(half_x:end_x, :, :)
+                allocate (H_right%vdd, source=H%vdd(half_x:end_x, :, :))
+
+                !grid dims not matching the density, in H
+                !this though abuses the fact that grid dims is not used
+                call V_dd(H_right, gr)
+                dipole_inner_right = dV*0.5*sum(H_right%vdd*H_right%n)
+            end block
         end if
 
     end subroutine energy_HGPe
