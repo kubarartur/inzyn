@@ -7,6 +7,7 @@ import argparse
 import matplotlib.pyplot as plt
 from skimage import measure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from matplotlib.patches import Patch
 
 def_mplt_style()
 
@@ -36,12 +37,13 @@ colors = ["blue", "red", "black"]
 multips = [0.2, 0.6, 0.9]
 names = [out_name / "psi_init.pdf",
          out_name / "psi_final.pdf"]
+titles = ["warunek początkowy", "otrzymany stan"]
 
+fig = plt.figure()
 for i, rho, state in\
         zip((1, 2), (rho_init, rho_final), (initial_state, final_state)):
 
-    fig = plt.figure()
-    ax = fig.add_subplot(111, projection="3d")
+    ax = fig.add_subplot(1, 2, i, projection="3d")
     max_rho = np.max(rho)
 
     rhos = [multip*max_rho for multip in multips]
@@ -60,14 +62,41 @@ for i, rho, state in\
                                 alpha=alpha, color=color, edgecolor=None)
         ax.add_collection3d(mesh)
 
-    ax.set(xlabel=r"x [$\mu$m]", ylabel=r"y [$\mu$m]", zlabel=r"z [$\mu$m]",
-           aspect="equal", xlim=(-3, 3), ylim=(-3, 3), zlim=(-3, 2),
-           xticks=[-2, 0, 2], xticklabels=[-2, 0, 2],
-           yticks=[-2, 0, 2], yticklabels=[-2, 0, 2],
-           zticks=[-2, 0, 2], zticklabels=[-2, 0, 2],
-           )
+    ax.set_xlabel(r"x [$\mu$m]", labelpad=-12)
+    ax.set_ylabel(r"y [$\mu$m]", labelpad=-12)
+    ax.set_zlabel(r"z [$\mu$m]", labelpad=-14)
+    ax.set(
+        aspect="equal", xlim=(-3, 3), ylim=(-3, 3), zlim=(-3, 2),
+        xticks=[-2, 0, 2], xticklabels=[-2, 0, 2],
+        yticks=[-2, 0, 2], yticklabels=[-2, 0, 2],
+        zticks=[-2, 0, 2], zticklabels=[-2, 0, 2],
+    )
+    ax.tick_params(axis="x", pad=-6)
+    ax.tick_params(axis="y", pad=-6)
+    ax.tick_params(axis="z", pad=-6)
+    ax.margins(0)
+
     ax.set_box_aspect((6, 6, 5))
-    ax.legend([fr"{multip}$\rho_\text{{max}}$" for multip in multips])
-    plt.savefig(names[i-1])
-    if verbose:
-        plt.show()
+
+    ax.set_title(titles[i-1], pad=-10)
+
+
+handles = [
+    Patch(facecolor="#9d9dfa", edgecolor="none", label=r"$0.2\rho_{\max}$"),
+    Patch(facecolor="#9f338f", edgecolor="none", label=r"$0.6\rho_{\max}$"),
+    Patch(facecolor="#68005b", edgecolor="none", label=r"$0.9\rho_{\max}$"),
+]
+
+fig.legend(
+    handles,
+    [r"0.2$\rho_\text{max}$",
+     r"0.6$\rho_\text{max}$",
+     r"0.9$\rho_\text{max}$"],
+    loc="upper center",
+    ncol=1,
+    frameon=False,
+)
+
+plt.savefig("psi_compar.pdf")
+if verbose:
+    plt.show()
