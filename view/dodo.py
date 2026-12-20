@@ -277,50 +277,55 @@ def task_plot_vdd_compar():
 
 def task_plot_v_ext():
     """Compare ground-seek and time-evolution external potentials."""
-    for dataset in TIME_EVOL_DATASETS:
-        parsed_gs = PARSED_DIR / dataset / "ground_seek_runs.pickle"
-        parsed_re = PARSED_DIR / dataset / "time_evol_runs.pickle"
-        output = IMAGE_DIR / dataset / "pot"
-        yield {
-            "name": dataset,
-            "actions": [
-                (_output_directory, [output]),
-                _command(
-                    "plot_v_ext.py",
-                    str(parsed_gs),
-                    str(parsed_re),
-                    str(output),
-                ),
-            ],
-            "file_dep": [
-                parsed_gs,
-                parsed_re,
-                *_script_dependencies("plot_v_ext.py",
-                                      "unit_conv.py", "plt_setup.py"),
-            ],
-            "targets": [output / "V_ext_crosses.pdf", output / "pancakeV.pdf"],
-            "task_dep": [
-                f"parse_ground_seek:{dataset}",
-                f"parse_time_evol:{dataset}",
-            ],
-        }
+    for dataset in DATASETS:
+        if ((dataset in TIME_EVOL_DATASETS)
+            and
+                (dataset in GROUND_SEEK_DATASETS)):
+
+            parsed_gs = PARSED_DIR / dataset / "ground_seek_runs.pickle"
+            parsed_re = PARSED_DIR / dataset / "time_evol_runs.pickle"
+            output = IMAGE_DIR / dataset / "pot"
+            yield {
+                "name": dataset,
+                "actions": [
+                    (_output_directory, [output]),
+                    _command(
+                        "plot_v_ext.py",
+                        str(parsed_gs),
+                        str(parsed_re),
+                        str(output),
+                    ),
+                ],
+                "file_dep": [
+                    parsed_gs,
+                    parsed_re,
+                    *_script_dependencies("plot_v_ext.py",
+                                          "unit_conv.py", "plt_setup.py"),
+                ],
+                "targets": [output / "V_ext_crosses.pdf", output / "pancakeV.pdf"],
+                "task_dep": [
+                    f"parse_ground_seek:{dataset}",
+                    f"parse_time_evol:{dataset}",
+                ],
+            }
 
 
 def task_plot_all():
     """Build every parser and plotter output for each dataset."""
     for dataset in DATASETS:
-        task_dep = [
-            f"plot_ground_seek:{dataset}",
-            f"plot_gs:{dataset}",
-        ]
+        task_dep = []
+
+        if dataset in GROUND_SEEK_DATASETS:
+            task_dep.extend([
+                f"plot_ground_seek:{dataset}",
+                f"plot_gs:{dataset}",
+            ])
         if dataset in TIME_EVOL_DATASETS:
-            task_dep.extend(
-                [
-                    f"plot_time_evol:{dataset}",
-                    f"plot_vdd_compar:{dataset}",
-                    f"plot_v_ext:{dataset}",
-                ]
-            )
+            task_dep.extend([
+                f"plot_time_evol:{dataset}",
+                f"plot_vdd_compar:{dataset}",
+                f"plot_v_ext:{dataset}",
+            ])
         yield {
             "name": dataset,
             "actions": None,
