@@ -1,0 +1,335 @@
+"""Build parsed datasets and plots with doit.
+
+Run ``doit list`` to see the available per-dataset tasks. For example,
+``doit plot_time_evol:set1`` builds only the time-evolution plots for set1.
+"""
+
+from pathlib import Path
+import sys
+
+
+PROJECT_DIR = Path(__file__).resolve().parent
+RAW_DIR = PROJECT_DIR / "data" / "raw"
+PARSED_DIR = PROJECT_DIR / "data" / "parsed"
+IMAGE_DIR = PROJECT_DIR / "img"
+SCRIPTS_DIR = PROJECT_DIR / "scripts"
+DEFAULT_HEIGHT = 5
+DEFAULT_NPART = 9000
+
+DATASETS = sorted(path.name for path in RAW_DIR.iterdir() if path.is_dir())
+TIME_EVOL_DATASETS = [
+    dataset
+    for dataset in DATASETS
+    if (RAW_DIR / dataset / "time_evol").is_dir()
+    and any(
+        path.is_dir()
+        for path in (RAW_DIR / dataset / "time_evol").iterdir()
+    )
+]
+GROUND_SEEK_DATASETS = [
+    dataset
+    for dataset in DATASETS
+    if (RAW_DIR / dataset / "ground_seek").is_dir()
+    and any(
+        path.is_dir()
+        for path in (RAW_DIR / dataset / "ground_seek").iterdir()
+    )
+]
+
+DOIT_CONFIG = {
+    "default_tasks": [f"plot_all:{dataset}" for dataset in DATASETS],
+}
+
+
+def _run_directories(dataset: str, kind: str) -> list[Path]:
+    run_root = RAW_DIR / dataset / kind
+    runs = sorted(path for path in run_root.iterdir() if path.is_dir())
+    if not runs:
+        raise ValueError(f"No {kind} run directories found in {run_root}")
+    return runs
+
+
+def _input_files(run_directories: list[Path]) -> list[Path]:
+    return sorted(
+        file
+        for run_directory in run_directories
+        for file in run_directory.rglob("*")
+        if file.is_file()
+    )
+
+
+def _script_dependencies(script: str, *modules: str) -> list[Path]:
+    return [
+        SCRIPTS_DIR / script,
+        *(SCRIPTS_DIR / "src" / module for module in modules),
+    ]
+
+
+def _output_directory(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+
+
+def _command(script: str, *arguments: str) -> list[str]:
+    return [sys.executable, str(SCRIPTS_DIR / script), *arguments]
+
+
+def _plot_parameters(dataset: str) -> tuple[float, float, Path | None]:
+    config_directory = PROJECT_DIR / "config"
+    config = config_directory / f"{dataset}.conf"
+    if not config.is_file():
+        normalized_dataset = dataset.replace("_", "")
+        matches = [
+            path
+            for path in config_directory.glob("*.conf")
+            if path.stem.replace("_", "") == normalized_dataset
+        ]
+        config = matches[0] if len(matches) == 1 else config
+
+    values = {"HEIGHT": DEFAULT_HEIGHT, "NPART": DEFAULT_NPART}
+    if config.is_file():
+        for line in config.read_text().splitlines():
+            key, separator, value = line.partition("=")
+            if separator and key.strip() in values:
+                values[key.strip()] = float(value.strip())
+
+    if config.is_file:
+        return values["HEIGHT"], values["NPART"], config
+    else:
+        return None
+
+
+def task_parse_time_evol():
+    """Parse each dataset's raw time-evolution runs."""
+    for dataset in TIME_EVOL_DATASETS:
+        runs = _run_directories(dataset, "time_evol")
+        output = PARSED_DIR / dataset
+        target = output / "time_evol_runs.pickle"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command(
+                    "parse_time_evol.py",
+                    *(str(path) for path in runs),
+                    str(output),
+                ),
+            ],
+            "file_dep": [
+                *_script_dependencies(
+                    "parse_time_evol.py",
+                    "read_util.py",
+                    "custom_load.py",
+                    "unit_conv.py",
+                ),
+                *_input_files(runs),
+            ],
+            "targets": [target],
+        }
+
+
+def task_parse_ground_seek():
+    """Parse each dataset's raw ground-seek runs."""
+    for dataset in GROUND_SEEK_DATASETS:
+        runs = _run_directories(dataset, "ground_seek")
+        output = PARSED_DIR / dataset
+        target = output / "ground_seek_runs.pickle"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command(
+                    "parse_ground_seek.py",
+                    *(str(path) for path in runs),
+                    str(output),
+                ),
+            ],
+            "file_dep": [
+                *_script_dependencies(
+                    "parse_ground_seek.py",
+                    "read_util.py",
+                    "custom_load.py",
+                ),
+                *_input_files(runs),
+            ],
+            "targets": [target],
+        }
+
+
+def task_plot_time_evol():
+    """Plot time-evolution data for one selected dataset."""
+    for dataset in TIME_EVOL_DATASETS:
+        parsed = PARSED_DIR / dataset / "time_evol_runs.pickle"
+        output = IMAGE_DIR / dataset / "re"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command("plot_time_evol.py", str(parsed), str(output)),
+            ],
+            "file_dep": [
+                parsed,
+                *_script_dependencies(
+                    "plot_time_evol.py", "unit_conv.py", "plt_setup.py"
+                ),
+            ],
+            "targets": [output / "E_of_t.pdf", output / "rs_of_t.pdf"],
+            "task_dep": [f"parse_time_evol:{dataset}"],
+        }
+
+
+def task_plot_ground_seek():
+    """Plot ground-seek convergence data for one selected dataset."""
+    for dataset in DATASETS:
+        parsed = PARSED_DIR / dataset / "ground_seek_runs.pickle"
+        output = IMAGE_DIR / dataset / "gs"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command("plot_ground_seek.py", str(parsed), str(output)),
+            ],
+            "file_dep": [
+                parsed,
+                *_script_dependencies(
+                    "plot_ground_seek.py",
+                    "read_util.py",
+                    "plot_util.py",
+                    "unit_conv.py",
+                    "plt_setup.py",
+                ),
+            ],
+            "targets": [
+                output / "result_map.pdf",
+                output / "result_crosses.pdf",
+                output / "init_cond_map.pdf",
+                output / "init_cond_crosses.pdf",
+                output / "V_ext.pdf",
+                output / "converg.pdf",
+            ],
+            "task_dep": [f"parse_ground_seek:{dataset}"],
+        }
+
+
+def task_plot_gs():
+    """Plot 3D ground-seek states for one selected dataset."""
+    for dataset in DATASETS:
+        parsed = PARSED_DIR / dataset / "ground_seek_runs.pickle"
+        output = IMAGE_DIR / dataset / "gs3D"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command("plot_gs.py", str(parsed), str(output)),
+            ],
+            "file_dep": [
+                parsed,
+                *_script_dependencies(
+                    "plot_gs.py",
+                    "read_util.py",
+                    "plot_util.py",
+                    "unit_conv.py",
+                    "plt_setup.py",
+                ),
+            ],
+            "targets": [output / "psi_compar.pdf"],
+            "task_dep": [f"parse_ground_seek:{dataset}"],
+        }
+
+
+def task_plot_vdd_compar():
+    """Compare classical and quantum dipole energies for one dataset."""
+    for dataset in TIME_EVOL_DATASETS:
+        parsed = PARSED_DIR / dataset / "time_evol_runs.pickle"
+        output = IMAGE_DIR / dataset / "comp"
+        config_height, config_npart, config = _plot_parameters(dataset)
+        file_dep = [
+            parsed,
+            *_script_dependencies(
+                "plot_vdd_compar.py",
+                "unit_conv.py",
+                "plt_setup.py",
+                "simple.py",
+            ),
+        ]
+        if config is not None:
+            file_dep.append(config)
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command(
+                    "plot_vdd_compar.py",
+                    str(parsed),
+                    str(output),
+                    str(config_height),
+                    str(config_npart),
+                ),
+            ],
+            "file_dep": file_dep,
+            "targets": [
+                output / "vdd_vs_cont_cont_ext.pdf",
+                output / "vdd_classic_vs_quant_vdd.pdf",
+                output / "vdd_classic_vs_quant_both.pdf",
+            ],
+            "task_dep": [f"parse_time_evol:{dataset}"],
+        }
+
+
+def task_plot_v_ext():
+    """Compare ground-seek and time-evolution external potentials."""
+    for dataset in TIME_EVOL_DATASETS:
+        parsed_gs = PARSED_DIR / dataset / "ground_seek_runs.pickle"
+        parsed_re = PARSED_DIR / dataset / "time_evol_runs.pickle"
+        output = IMAGE_DIR / dataset / "pot"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command(
+                    "plot_v_ext.py",
+                    str(parsed_gs),
+                    str(parsed_re),
+                    str(output),
+                ),
+            ],
+            "file_dep": [
+                parsed_gs,
+                parsed_re,
+                *_script_dependencies("plot_v_ext.py",
+                                      "unit_conv.py", "plt_setup.py"),
+            ],
+            "targets": [output / "V_ext_crosses.pdf", output / "pancakeV.pdf"],
+            "task_dep": [
+                f"parse_ground_seek:{dataset}",
+                f"parse_time_evol:{dataset}",
+            ],
+        }
+
+
+def task_plot_all():
+    """Build every parser and plotter output for each dataset."""
+    for dataset in DATASETS:
+        task_dep = [
+            f"plot_ground_seek:{dataset}",
+            f"plot_gs:{dataset}",
+        ]
+        if dataset in TIME_EVOL_DATASETS:
+            task_dep.extend(
+                [
+                    f"plot_time_evol:{dataset}",
+                    f"plot_vdd_compar:{dataset}",
+                    f"plot_v_ext:{dataset}",
+                ]
+            )
+        yield {
+            "name": dataset,
+            "actions": None,
+            "task_dep": task_dep,
+        }
+
+
+def task_clean_all():
+    """Remove all the files created by doit"""
+    return {
+        "actions": [f"rm -r {IMAGE_DIR} {PARSED_DIR}"]
+    }
