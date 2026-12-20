@@ -1,7 +1,7 @@
-from time import sleep
-
 import numpy as np
-import itertools
+
+from skimage import measure
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 import src.unit_conv as conv
 from src.plt_setup import def_mplt_style
@@ -121,8 +121,37 @@ if verbose:
 # ===================================================================
 # plot pancake
 # ===================================================================
+isov = 10
+dr = V_ext_gs.dr
+r0 = V_ext_gs.blc
 
-for i, rx in enumerate(x[0]):
-    for j, ry in enumerate(x[1]):
-        for k, rz in enumerate(x[2]):
-            pass
+# V_ext_gs
+fig = plt.figure()
+ax = fig.add_subplot(111, projection="3d")
+verts, faces, normals, values =\
+        measure.marching_cubes(
+                V_ext_gs.values,
+                level=isov,
+                spacing=dr
+            )
+verts_phys = verts + r0
+
+mesh = Poly3DCollection(verts_phys[faces],
+                        alpha=0.7, color="blue", edgecolor=None)
+
+ax.add_collection3d(mesh)
+ax.set(
+    aspect="equal", xlim=(-3.5, 3.5), ylim=(-3.5, 3.5), zlim=(-3.5, 3.5)
+)
+ax.tick_params(axis="x", pad=-4)
+ax.tick_params(axis="y", pad=-4)
+ax.tick_params(axis="z", pad=-4)
+ax.set_xlabel(r"x [$\mu$m]", labelpad=-6)
+ax.set_ylabel(r"y [$\mu$m]", labelpad=-6)
+ax.set_zlabel(r"z [$\mu$m]", labelpad=-6)
+ax.margins(0)
+
+ax.set_box_aspect((7, 7, 7))
+plt.savefig(out_name / "pancakeV.pdf")
+if verbose:
+    plt.show()

@@ -23,7 +23,7 @@ out_name = args.output_dir
 verbose = args.verbose
 
 
-def plot_psi(psi, title=""):
+def plot_psi(psi, fname="image", title=None, left_title=None):
     xy_cross = prs.Spatial_quantity2D(psi, (0, 1))
     xy_cross.values = np.abs(xy_cross.values)**2*conv.dens2mum
 
@@ -35,14 +35,20 @@ def plot_psi(psi, title=""):
 
     fig, ax = plt.subplots(1, 2)
     ax = ax.ravel()
-    mplt.plot2D(xy_cross, ax=ax[0])
+    mplt.plot2D(xy_cross, ax=ax[0], colorbar=False, equalbox=True)
     mplt.plot2D(xz_cross, ax=ax[1])
     ax[0].set_xlabel(r"x $[\mu m]$")
     ax[0].set_ylabel(r"y $[\mu m]$")
     ax[1].set_xlabel(r"x $[\mu m]$")
     ax[1].set_ylabel(r"z $[\mu m]$")
-    plt.suptitle(title)
-    plt.savefig(out_name / (title.replace(" ", "_") + "_map.pdf"))
+    if title is not None:
+        plt.suptitle(title)
+    if left_title is not None:
+        ax[0].title(left_title)
+    for axx in ax:
+        axx.grid(False)
+
+    plt.savefig(out_name / (fname + "_map.pdf"))
     if verbose:
         plt.show()
 
@@ -50,8 +56,11 @@ def plot_psi(psi, title=""):
     mplt.plotCross(x_cross, ax=ax)
     ax.set_xlabel(r"x $[\mu m]$")
     ax.set_ylabel(r"rho $[1/\mu m^3]$")
-    plt.suptitle(title)
-    plt.savefig(out_name / (title.replace(" ", "_") + "_crosses.pdf"))
+
+    if title is not None:
+        plt.suptitle(title)
+
+    plt.savefig(out_name / (fname + "_crosses.pdf"))
     if verbose:
         plt.show()
 
@@ -84,8 +93,8 @@ V_exts = [run["V_ext"] for run in runs]
 for V_ext in V_exts:
     V_ext.values = V_ext.values*conv.dens2mum
 
-plot_psi(psi_final, "result")
-plot_psi(psi_init, "initial conditions")
+plot_psi(psi_final, fname="result")
+plot_psi(psi_init, fname="init_cond")
 
 fig, ax = plt.subplots()
 for i, V_ext in enumerate(V_exts):

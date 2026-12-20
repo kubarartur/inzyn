@@ -31,7 +31,6 @@ rho_init = np.abs(initial_state.values)**2
 final_state = runs[0]["psi_final"]
 rho_final = np.abs(final_state.values)**2
 
-rho = rho_init
 alphas = [0.2, 0.4, 1]
 colors = ["blue", "red", "black"]
 multips = [0.2, 0.6, 0.9]
@@ -39,6 +38,9 @@ names = [out_name / "psi_init.pdf",
          out_name / "psi_final.pdf"]
 titles = ["warunek początkowy", "otrzymany stan"]
 
+# =========================================================
+# plot in 3D
+# =========================================================
 fig = plt.figure()
 for i, rho, state in\
         zip((1, 2), (rho_init, rho_final), (initial_state, final_state)):
@@ -97,6 +99,9 @@ fig.legend(
     frameon=False,
 )
 
-plt.savefig("psi_compar.pdf")
+plt.savefig(out_name / "psi_compar.pdf")
 if verbose:
     plt.show()
+
+
+

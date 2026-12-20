@@ -4,7 +4,7 @@ import src.read_util as prs
 
 
 def plot2D(quant2D: prs.Spatial_quantity2D,
-           ax=None):
+           ax=None, colorbar=True, equalbox=False):
 
     if ax is None:
         _, ax = plt.subplots()
@@ -19,8 +19,16 @@ def plot2D(quant2D: prs.Spatial_quantity2D,
     Y = np.linspace(bottom, top, quant2D.values.shape[1])
     Y = np.stack([Y for _ in range(quant2D.values.shape[0])], axis=1)
 
-    mesh = ax.pcolormesh(X, Y, quant2D.values.T, shading='nearest')
-    plt.colorbar(mesh, ax=ax)
+    mesh = ax.pcolormesh(X, Y,
+                         quant2D.values.T,
+                         shading='nearest',
+                         edgecolors="none",
+                         antialiased=False,
+                         rasterized=True)
+    if colorbar:
+        plt.colorbar(mesh, ax=ax)
+    if equalbox:
+        ax.set_aspect("equal")
 
     return ax
 

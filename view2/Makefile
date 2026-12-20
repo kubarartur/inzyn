@@ -1,5 +1,5 @@
-TARGETS:=70x70x30_small_9kp
-HEIGHT:=2
+TARGETS:=70x70x30_small_9kp testrun internal_dipole_tracking grid70x70x30small_edd145
+HEIGHT:=5
 NPART:=9000
 
 .PHONY: $(TARGETS)
@@ -24,9 +24,11 @@ $(TARGETS): %: ./img/%/re/E_of_t.pdf ./img/%/gs/converg.pdf ./img/%/comp/vdd_cla
 	mkdir -p $(@D) 
 	uv run ./scripts/plot_v_ext.py $(wordlist 1,2,$^) $(@D)
 
-./img/%/comp/vdd_classic_vs_quant.pdf: ./data/parsed/%/time_evol_runs.pickle ./scripts/plot_vdd_compar.py | directory
+./img/%/comp/vdd_classic_vs_quant.pdf: ./data/parsed/%/time_evol_runs.pickle ./scripts/plot_vdd_compar.py ./config/%.conf | directory
 	mkdir -p $(@D) 
-	uv run ./scripts/plot_vdd_compar.py $< $(@D) $(HEIGHT) $(NPART)
+	uv run ./scripts/plot_vdd_compar.py $< $(@D) \
+		"$$(grep '^HEIGHT=' config/$*.conf | cut -d= -f2)" \
+	    "$$(grep '^NPART=' config/$*.conf | cut -d= -f2)"
 
 ./img/%/re/E_of_t.pdf: ./data/parsed/%/time_evol_runs.pickle ./scripts/plot_time_evol.py | directory
 	mkdir -p $(@D)

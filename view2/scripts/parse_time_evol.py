@@ -45,6 +45,13 @@ for dirnum, dirname in enumerate(dirnames[:-1]):
     ext = cl.customLoad(proj_root / dirname / "ext_of_n")
     kinetic = cl.customLoad(proj_root / dirname / "kinetic_of_n")
     dipole = cl.customLoad(proj_root / dirname / "dipole_of_n")
+    try:
+        dipole_left = cl.customLoad(proj_root / dirname / "dipole_left_of_n")
+        dipole_right = cl.customLoad(proj_root / dirname / "dipole_right_of_n")
+    except FileNotFoundError:
+        print("Warning! No inner potnential")
+        dipole_left = None
+        dipole_right = None
 
     rright = cl.customLoad(dirname / "r_right_of_n")
     rleft = cl.customLoad(dirname / "r_left_of_n")
@@ -72,7 +79,9 @@ for dirnum, dirname in enumerate(dirnames[:-1]):
             "contact_ext": contact_ext,
             "ext": ext,
             "kinetic": kinetic,
-            "dipole": dipole
+            "dipole": dipole,
+            "dipole_left": dipole_left,
+            "dipole_right": dipole_right,
         },
         "V_ext": V_ext,
         "saved_states": {0: deepcopy(psi)}})

@@ -1,5 +1,3 @@
-from time import sleep
-
 import numpy as np
 import itertools
 
@@ -43,6 +41,27 @@ vdd_quant = [run["energies"]["dipole"] for run in runs]
 vdd_quant = list(itertools.chain.from_iterable(vdd_quant))
 vdd_quant = np.array(vdd_quant)
 vdd_quant = np.real(vdd_quant)*conv.hartree_to_nK/n_part
+
+vdd_quant_left = [run["energies"]["dipole_left"] for run in runs]
+if vdd_quant_left[0] is not None:
+    vdd_quant_left = list(itertools.chain.from_iterable(vdd_quant_left))
+    vdd_quant_left = np.array(vdd_quant_left)
+    vdd_quant_left = np.real(vdd_quant_left)*conv.hartree_to_nK/n_part
+    left_present = True
+else:
+    left_present = False
+
+vdd_quant_right = [run["energies"]["dipole_right"] for run in runs]
+if vdd_quant_right[0] is not None:
+    vdd_quant_right = list(itertools.chain.from_iterable(vdd_quant_right))
+    vdd_quant_right = np.array(vdd_quant_right)
+    vdd_quant_right = np.real(vdd_quant_right)*conv.hartree_to_nK/n_part
+    right_present = True
+else:
+    right_present = False
+
+if left_present and right_present:
+    vdd_quant_inner = vdd_quant_left + vdd_quant_left
 
 vcont_quant = [run["energies"]["contact"] for run in runs]
 vcont_quant = list(itertools.chain.from_iterable(vcont_quant))
@@ -124,6 +143,11 @@ ax.plot(timestamps,
 ax.plot(timestamps,
         vdd_quant - vdd_quant[0],
         label=r"$E_\text{dd}$")
+
+if left_present and right_present:
+    ax.plot(timestamps,
+            vdd_quant - vdd_quant[0] - vdd_quant_inner + vdd_quant_inner[0],
+            label=r"$E_\text{dd, inner}$")
 
 plt.legend(loc="upper left")
 ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")
