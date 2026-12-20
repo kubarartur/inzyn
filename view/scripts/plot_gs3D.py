@@ -102,6 +102,3 @@ fig.legend(
 plt.savefig(out_name / "psi_compar.pdf")
 if verbose:
     plt.show()
-
-
-

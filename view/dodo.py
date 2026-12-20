@@ -210,7 +210,7 @@ def task_plot_ground_seek():
         }
 
 
-def task_plot_gs():
+def task_plot_gs3D():
     """Plot 3D ground-seek states for one selected dataset."""
     for dataset in DATASETS:
         parsed = PARSED_DIR / dataset / "ground_seek_runs.pickle"
@@ -219,12 +219,12 @@ def task_plot_gs():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                _command("plot_gs.py", str(parsed), str(output)),
+                _command("plot_gs3D.py", str(parsed), str(output)),
             ],
             "file_dep": [
                 parsed,
                 *_script_dependencies(
-                    "plot_gs.py",
+                    "plot_gs3D.py",
                     "read_util.py",
                     "plot_util.py",
                     "unit_conv.py",
@@ -318,7 +318,7 @@ def task_plot_all():
         if dataset in GROUND_SEEK_DATASETS:
             task_dep.extend([
                 f"plot_ground_seek:{dataset}",
-                f"plot_gs:{dataset}",
+                f"plot_gs3D:{dataset}",
             ])
         if dataset in TIME_EVOL_DATASETS:
             task_dep.extend([
