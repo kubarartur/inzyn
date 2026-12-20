@@ -12,126 +12,56 @@ import argparse
 def_mplt_style()
 
 parser = argparse.ArgumentParser()
-parser.add_argument("input_dir", type=Path)
+parser.add_argument("input_file", type=Path)
 parser.add_argument("output_dir", type=Path)
 parser.add_argument("-v", "--verbose", action="store_true")
 args = parser.parse_args()
 
 proj_root = Path(__file__).parents[1]
-fname = args.input_dir
+fname = args.input_file
 out_name = args.output_dir
 verbose = args.verbose
-
-
-def plot_psi(psi, fname="image", title=None, left_title=None):
-    xy_cross = prs.Spatial_quantity2D(psi, (0, 1))
-    xy_cross.values = np.abs(xy_cross.values)**2*conv.dens2mum
-
-    xz_cross = prs.Spatial_quantity2D(psi, (0, 2))
-    xz_cross.values = np.abs(xz_cross.values)**2*conv.dens2mum
-
-    x_cross = prs.Spatial_quantity1D(psi, (0))
-    x_cross.values = np.abs(x_cross.values)**2*conv.dens2mum
-
-    fig, ax = plt.subplots(1, 2)
-    ax = ax.ravel()
-    mplt.plot2D(xy_cross, ax=ax[0], colorbar=False, equalbox=True)
-    mplt.plot2D(xz_cross, ax=ax[1])
-    ax[0].set_xlabel(r"x $[\mu m]$")
-    ax[0].set_ylabel(r"y $[\mu m]$")
-    ax[1].set_xlabel(r"x $[\mu m]$")
-    ax[1].set_ylabel(r"z $[\mu m]$")
-    if title is not None:
-        plt.suptitle(title)
-    if left_title is not None:
-        ax[0].title(left_title)
-    for axx in ax:
-        axx.grid(False)
-
-    plt.savefig(out_name / (fname + "_map.pdf"))
-    if verbose:
-        plt.show()
-
-    fig, ax = plt.subplots()
-    mplt.plotCross(x_cross, ax=ax)
-    ax.set_xlabel(r"x $[\mu m]$")
-    ax.set_ylabel(r"rho $[1/\mu m^3]$")
-
-    if title is not None:
-        plt.suptitle(title)
-
-    plt.savefig(out_name / (fname + "_crosses.pdf"))
-    if verbose:
-        plt.show()
-
-
-def plotAllCrosses(val: prs.Spatial_quantity3D, title="", ax=None,
-                   addlabel=""):
-    if ax is None:
-        fig, ax = plt.subplots()
-
-    x_cross = prs.Spatial_quantity1D(val, 0)
-    y_cross = prs.Spatial_quantity1D(val, 1)
-    z_cross = prs.Spatial_quantity1D(val, 2)
-
-    mplt.plotCross(x_cross, ax=ax, label="x " + addlabel)
-    mplt.plotCross(y_cross, ax=ax, label="y " + addlabel)
-    mplt.plotCross(z_cross, ax=ax, label="z " + addlabel)
-
-    plt.legend(["x " + addlabel, "y " + addlabel, "z " + addlabel])
-    plt.suptitle(title)
-
 
 with open(fname, "rb") as f:
     runs = pickle.load(f)
 
-psi_init = runs[0]["psi_init"]
 psi_final = runs[-1]["psi_final"]
+rho_final = np.abs(psi_final.values)**2
 
-V_exts = [run["V_ext"] for run in runs]
+leftx = slice(None, int(rho_final.shape[0]/2), None)
+rightx = slice(int(rho_final.shape[0]/2), None, None)
+rho_left = rho_final[leftx, :, :]
+rho_right = rho_final[rightx, :, :]
 
-for V_ext in V_exts:
-    V_ext.values = V_ext.values*conv.dens2mum
+r_max_loc = np.argmax(rho_left)
+r_max_loc = np.unravel_index(r_max_loc, rho_right.shape)
+l_max_loc = np.argmax(rho_right)
+l_max_loc = np.unravel_index(l_max_loc, rho_left.shape)
 
-plot_psi(psi_final, fname="result")
-plot_psi(psi_init, fname="init_cond")
+right_core = [slice(x-1, x+2, None) for x in r_max_loc[:2]]
+left_core = [slice(x-1, x+2, None) for x in l_max_loc[:2]]
+
+lmax1 = np.zeros(rho_left.shape[2])
+rmax1 = np.zeros(rho_right.shape[2])
+lfull1 = np.zeros(rho_left.shape[2])
+rfull1 = np.zeros(rho_right.shape[2])
+
+nr = rho_right.shape[0]*rho_right.shape[1]
+nl = rho_left.shape[0]*rho_left.shape[1]
+
+for i in range(rho_left.shape[2]):
+    lmax1[i] = 1./9.*np.sum(rho_left[*left_core, i])
+    rmax1[i] = 1./9.*np.sum(rho_right[*right_core, i])
+
+    lfull1[i] = 1./nl*np.sum(rho_left[:, :, i])
+    rfull1[i] = 1./nr*np.sum(rho_right[:, :, i])
+
 
 fig, ax = plt.subplots()
-for i, V_ext in enumerate(V_exts):
-    plotAllCrosses(V_ext, title="External potential",
-                   ax=ax, addlabel=f"run {i}")
-plt.savefig(out_name / "V_ext.pdf")
-if verbose:
-    plt.show()
+ax.plot(np.arange(rho_left.shape[2]), lmax1)
+ax.plot(np.arange(rho_left.shape[2]), lfull1, linestyle="--")
 
-Es = [run["energies"]["total"]*conv.hartree_to_nK for run in runs]
-ns = [run["delta_ns"]*conv.dens2mum for run in runs]
+plt.show()
 
-n_parts = [run["n_part"] for run in runs]
-
-fig, ax = plt.subplots(1, 2)
-ax = ax.ravel()
-last_n1 = 0
-last_n2 = 0
-
-for i, (E, n, n_part) in enumerate(zip(Es, ns, n_parts)):
-
-    n1 = np.arange(last_n1, last_n1 + E.shape[0])
-    n2 = np.arange(last_n2, last_n2 + n.shape[0])
-    last_n1 = n1[-1]
-    last_n2 = n2[-1]
-
-    ax[0].plot(n1, np.real(E)/n_part, label=f"run {i}")
-    ax[1].plot(n2, n, label=f"run {i}")
-
-    ax[0].axvline(x=last_n1)
-    ax[1].axvline(x=last_n1)
-    plt.legend()
-
-ax[0].set_xlabel("n")
-ax[1].set_xlabel("n")
-ax[0].set_ylabel("E/n_part [nk]")
-ax[1].set_ylabel(r"$\Delta n$")
-plt.savefig(out_name / "converg.pdf")
-if verbose:
-    plt.show()
+print(r_max_loc)
+print(l_max_loc)

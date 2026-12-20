@@ -302,12 +302,41 @@ def task_plot_v_ext():
                     *_script_dependencies("plot_v_ext.py",
                                           "unit_conv.py", "plt_setup.py"),
                 ],
-                "targets": [output / "V_ext_crosses.pdf", output / "pancakeV.pdf"],
+                "targets": [output / "V_ext_crosses.pdf",
+                            output / "pancakeV.pdf"],
                 "task_dep": [
                     f"parse_ground_seek:{dataset}",
                     f"parse_time_evol:{dataset}",
                 ],
             }
+
+
+def task_plot_re_gif():
+    """Make gif of the real time evolution"""
+    for dataset in TIME_EVOL_DATASETS:
+        parsed_re = PARSED_DIR / dataset / "time_evol_runs.pickle"
+        output = IMAGE_DIR / dataset / "re"
+        yield {
+            "name": dataset,
+            "actions": [
+                (_output_directory, [output]),
+                _command(
+                    "plot_re_gif.py",
+                    str(parsed_re),
+                    str(output),
+                ),
+            ],
+            "file_dep": [
+                parsed_re,
+                *_script_dependencies("plot_re_gif.py",
+                                      "unit_conv.py", "plt_setup.py"),
+            ],
+            "targets": [output / "system_evolutionxz.gif",
+                        output / "system_evolutionxy.gif"],
+            "task_dep": [
+                f"parse_time_evol:{dataset}",
+            ],
+        }
 
 
 def task_plot_all():
