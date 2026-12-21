@@ -147,7 +147,7 @@ ax.plot(timestamps,
 if left_present and right_present:
     ax.plot(timestamps,
             vdd_quant - vdd_quant[0] - vdd_quant_inner + vdd_quant_inner[0],
-            label=r"$E_\text{dd, inner}$")
+            label=r"$E_\text{dd, inter}$")
 
 plt.legend(loc="upper left")
 ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")

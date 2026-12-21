@@ -23,8 +23,7 @@ with open(fname, "rb") as f:
     runs = pickle.load(f)
 
 print(runs)
-fig, ax = plt.subplots(1, 2)
-ax = ax.ravel()
+fig, ax = plt.subplots()
 
 n_curr = 0
 for i, run in enumerate(runs):
@@ -37,24 +36,21 @@ for i, run in enumerate(runs):
     times = n*run["timestep"]*conv.jat_to_ms
     n_curr += r_right.shape[1]
 
-    ax[0].plot(times, r_right[0, :], label=f"r_right, run: {i}")
-    ax[0].plot(times, r_left[0, :], label=f"r_left, run: {i}")
+    ax.plot(times, r_right[0, :], label=f"r_right, run: {i}", color="red")
+    ax.plot(times, r_left[0, :], label=f"r_left, run: {i}", color="blue")
 
-    ax[1].plot(times, r_right_max[0, :],
-               label=f"r_right_max, run: {i}", linestyle="--")
+    ax.plot(times, r_right_max[0, :],
+            label=f"r_right_max, run: {i}", linestyle="--", color="black")
 
-    ax[1].plot(times, r_left_max[0, :],
-               label=f"r_left_max, run: {i}", linestyle="--")
+    ax.plot(times, r_left_max[0, :],
+            label=f"r_left_max, run: {i}", linestyle="--", color="black")
 
-    ax[0].axvline(x=times[-1])
-    ax[1].axvline(x=times[-1])
+    # ax[0].axvline(x=times[-1])
+    # ax[1].axvline(x=times[-1])
 
 
-plt.legend()
-ax[0].set_xlabel("t [ms]")
-ax[0].set_ylabel(r"x [$\mu$m]")
-ax[1].set_xlabel("t [ms]")
-ax[1].set_ylabel(r"x [$\mu$m]")
+ax.set_xlabel("t [ms]")
+ax.set_ylabel(r"x [$\mu$m]")
 plt.savefig(out_name / "rs_of_t.pdf")
 if verbose:
     plt.show()

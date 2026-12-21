@@ -67,9 +67,6 @@ for i in range(rho_left.shape[2]):
     lmax1[i] = 1./9.*np.sum(rho_left[*left_core, i])
     rmax1[i] = 1./9.*np.sum(rho_right[*right_core, i])
 
-    lfull1[i] = 1./nl*np.sum(rho_left[:, :, i])
-    rfull1[i] = 1./nr*np.sum(rho_right[:, :, i])
-
 z_left = psi_final.blc[2] +\
     psi_final.dr[2]*np.arange(1, 1 + rho_left.shape[2])
 z_right = psi_final.blc[2] +\
