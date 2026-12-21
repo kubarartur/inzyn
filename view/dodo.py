@@ -342,7 +342,8 @@ def task_describe():
 
         yield {
             "name": f"describe {dataset}",
-            "actions": [lambda d=descr: print(d)],
+            "actions": [lambda x=key, d=descr: print(f"\t {x}, {d[x]}")
+                        for key in descr.keys()],
             "verbosity": 2,
         }
 
