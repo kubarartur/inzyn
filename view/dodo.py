@@ -6,6 +6,7 @@ Run ``doit list`` to see the available per-dataset tasks. For example,
 
 from pathlib import Path
 import sys
+import json
 
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -75,27 +76,20 @@ def _command(script: str, *arguments: str) -> list[str]:
 
 def _plot_parameters(dataset: str) -> tuple[float, float, Path | None]:
     config_directory = PROJECT_DIR / "config"
-    config = config_directory / f"{dataset}.conf"
-    if not config.is_file():
-        normalized_dataset = dataset.replace("_", "")
-        matches = [
-            path
-            for path in config_directory.glob("*.conf")
-            if path.stem.replace("_", "") == normalized_dataset
-        ]
-        config = matches[0] if len(matches) == 1 else config
+    config_file = config_directory / f"{dataset}.conf"
 
-    values = {"HEIGHT": DEFAULT_HEIGHT, "NPART": DEFAULT_NPART}
-    if config.is_file():
-        for line in config.read_text().splitlines():
-            key, separator, value = line.partition("=")
-            if separator and key.strip() in values:
-                values[key.strip()] = float(value.strip())
+    values = {"HEIGHT": DEFAULT_HEIGHT,
+              "NPART": DEFAULT_NPART,
+              "DESCRIPTION": "No description for this set"}
 
-    if config.is_file:
-        return values["HEIGHT"], values["NPART"], config
+    if config_file.is_file():
+        with open(config_file, "r") as f:
+            values = json.load(f)
+
+    if config_file.is_file():
+        return values, config_file
     else:
-        return None
+        return values, None
 
 
 def task_parse_time_evol():
@@ -241,7 +235,8 @@ def task_plot_vdd_compar():
     for dataset in TIME_EVOL_DATASETS:
         parsed = PARSED_DIR / dataset / "time_evol_runs.pickle"
         output = IMAGE_DIR / dataset / "comp"
-        config_height, config_npart, config = _plot_parameters(dataset)
+        config, config_path = _plot_parameters(dataset)
+
         file_dep = [
             parsed,
             *_script_dependencies(
@@ -251,8 +246,8 @@ def task_plot_vdd_compar():
                 "simple.py",
             ),
         ]
-        if config is not None:
-            file_dep.append(config)
+        if config_path is not None:
+            file_dep.append(config_path)
         yield {
             "name": dataset,
             "actions": [
@@ -261,8 +256,8 @@ def task_plot_vdd_compar():
                     "plot_vdd_compar.py",
                     str(parsed),
                     str(output),
-                    str(config_height),
-                    str(config_npart),
+                    str(config["HEIGHT"]),
+                    str(config["NPART"]),
                 ),
             ],
             "file_dep": file_dep,
@@ -336,6 +331,19 @@ def task_plot_re_gif():
             "task_dep": [
                 f"parse_time_evol:{dataset}",
             ],
+        }
+
+
+def task_describe():
+    "Describe currently visible datasets"
+    for dataset in DATASETS:
+        config, _ = _plot_parameters(dataset)
+        descr = config["DESCRIPTION"]
+
+        yield {
+            "name": f"describe {dataset}",
+            "actions": [lambda d=descr: print(d)],
+            "verbosity": 2,
         }
 
 
