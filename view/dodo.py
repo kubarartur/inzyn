@@ -193,11 +193,8 @@ def task_plot_ground_seek():
                 ),
             ],
             "targets": [
-                output / "result_map.pdf",
-                output / "result_crosses.pdf",
-                output / "init_cond_map.pdf",
-                output / "init_cond_crosses.pdf",
-                output / "V_ext.pdf",
+                output / "results.txt",
+                output / "psi_final_zcross.pdf",
                 output / "converg.pdf",
             ],
             "task_dep": [f"parse_ground_seek:{dataset}"],
