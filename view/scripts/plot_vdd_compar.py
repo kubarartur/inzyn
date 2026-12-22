@@ -61,7 +61,7 @@ else:
     right_present = False
 
 if left_present and right_present:
-    vdd_quant_inner = vdd_quant_left + vdd_quant_left
+    vdd_quant_inner = vdd_quant_left + vdd_quant_right
 
 vcont_quant = [run["energies"]["contact"] for run in runs]
 vcont_quant = list(itertools.chain.from_iterable(vcont_quant))
@@ -72,6 +72,11 @@ vcont_ext_quant = [run["energies"]["contact_ext"] for run in runs]
 vcont_ext_quant = list(itertools.chain.from_iterable(vcont_ext_quant))
 vcont_ext_quant = np.array(vcont_ext_quant)
 vcont_ext_quant = np.real(vcont_ext_quant)*conv.hartree_to_nK/n_part
+
+v_kin_quant = [run["energies"]["kinetic"] for run in runs]
+v_kin_quant = list(itertools.chain.from_iterable(v_kin_quant))
+v_kin_quant = np.array(v_kin_quant)
+v_kin_quant = np.real(v_kin_quant)*conv.hartree_to_nK/n_part
 
 vdd_classic = \
     evalVdd(xr - xl, droplet_height, n_part)/n_part
@@ -96,9 +101,9 @@ fig, ax = plt.subplots()
 ax.plot(timestamps, vdd_quant - vdd_quant[0],
         label=r"$E_\text{{dd}}$")
 ax.plot(timestamps, vcont_quant - vcont_quant[0],
-        label=r"$E_\text{{cont.}}$")
+        label=r"$E_\text{{kont.}}$")
 ax.plot(timestamps, vcont_ext_quant - vcont_ext_quant[0],
-        label=r"$E_\text{{cont. ext.}}$")
+        label=r"$E_\text{{kont. ext.}}$")
 
 plt.legend(loc="lower left")
 ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")
@@ -130,27 +135,115 @@ plt.savefig(out_name / "vdd_classic_vs_quant_vdd.pdf")
 if verbose:
     plt.show()
 
+# ===========================================================
+# dd dopas
+# ===========================================================
+if left_present and right_present:
+
+    vdd_quant_inter = vdd_quant - vdd_quant[0] -\
+        vdd_quant_inner + vdd_quant_inner[0]
+
+    dt = timestamps[4] - timestamps[3]
+    test_heights = np.linspace(0.7*droplet_height, 1.3*droplet_height, 100)
+    norms = np.zeros_like(test_heights)
+
+    for i, h_eff in enumerate(test_heights):
+        vdd_classic = evalVdd(xr - xl, h_eff, n_part)/n_part
+        vdd_classic -= vdd_classic[0]
+        norms[i] = np.sqrt(dt*np.sum((vdd_classic - vdd_quant_inter)**2))
+
+    # second step of finding min
+    minloc = np.argmin(norms)
+    minh = test_heights[minloc]
+    test_heights2 = np.linspace(0.9*minh, 1.1*minh, 100)
+    norms2 = np.zeros_like(test_heights2)
+    for i, h_eff in enumerate(test_heights2):
+        vdd_classic = evalVdd(xr - xl, h_eff, n_part)/n_part
+        vdd_classic -= vdd_classic[0]
+        norms2[i] = dt*np.sum((vdd_classic - vdd_quant_inter)**2)
+
+    minloc2 = np.argmin(norms2)
+    minh2 = test_heights2[minloc2]
+    minnorm2 = np.sqrt(norms2[minloc2])
+
+    fig, ax = plt.subplots()
+    ax.plot(test_heights, norms)
+    ax.plot(minh2, minnorm2, color="black",
+            linestyle=None, marker="x", markersize=4)
+    ax.set(xlabel=r"efektywna wysokość dropletu [$\mu$m]",
+           ylabel=r"norma różnicy [$\text{nK}\cdot\text{ms}$]")
+
+    plt.savefig(out_name / "dd_dopas.pdf")
+    if verbose:
+        plt.show()
+
 # ===============================================
 # plot classical vdd against quantum vdd+cont+cont_ext
 # ===============================================
 fig, ax = plt.subplots()
 ax.plot(timestamps,
-        vdd_classic - vdd_classic[0],
-        label=fr"$E_{{\text{{dd, classic;}} h={droplet_height}}}$")
-ax.plot(timestamps,
-        vdd_quant - vdd_quant[0] + vcont_quant - vcont_quant[0],
-        label=r"$E_\text{dd} + E_\text{kont.}$")
-ax.plot(timestamps,
         vdd_quant - vdd_quant[0],
         label=r"$E_\text{dd}$")
+ax.plot(timestamps,
+        vdd_quant - vdd_quant[0] + vcont_quant - vcont_quant[0],
+        label=r"$E_\text{dd} + E_\text{kont. full}$")
 
 if left_present and right_present:
     ax.plot(timestamps,
-            vdd_quant - vdd_quant[0] - vdd_quant_inner + vdd_quant_inner[0],
+            vdd_quant_inter,
             label=r"$E_\text{dd, inter}$")
+
+    vdd_classic = evalVdd(xr - xl, minh2, n_part)/n_part
+    ax.plot(timestamps,
+            vdd_classic - vdd_classic[0],
+            label=fr"$E_{{\text{{dd, classic;}} h={minh2:.2f}}}$",
+            color="black", linestyle="--")
+else:
+    ax.plot(timestamps,
+            vdd_classic - vdd_classic[0],
+            label=fr"$E_{{\text{{dd, classic;}} h={droplet_height}}}$",
+            color="black", linestyle="--")
 
 plt.legend(loc="upper left")
 ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")
 plt.savefig(out_name / "vdd_classic_vs_quant_both.pdf")
+if verbose:
+    plt.show()
+
+# =========================================
+# kinetic eneryg visualization
+# =========================================
+# xr and xl are in \mu m
+Mass = 163.929/5.486e-4     # dysporsium mass
+dta = runs[-1]["timestep"]  # timestep in atomic units
+
+vr = (xr[1:] - xr[:-1])*conv.mum_to_atm / dta
+vl = (xl[1:] - xl[:-1])*conv.mum_to_atm / dta
+
+ekk = 0.25*Mass*vl*vl + 0.25*Mass*vr*vr
+
+ekk *= conv.hartree_to_nK
+
+fig, ax = plt.subplots()
+ax.plot()
+# ax.plot(xr[:-1] - xl[:-1], ekk, color="black",
+#        linestyle="-", label="analogia klasyczna")
+
+quantum_scatter = ax.scatter(
+    xr - xl,
+    v_kin_quant,
+    c=timestamps,
+    cmap="viridis",
+    s=5,
+    zorder=3,
+    label="wynik kwantowy",
+)
+fig.colorbar(quantum_scatter, ax=ax, label="czas [ms]")
+
+ax.set(xlabel=r"odległość między dropletami $[\mu$m]",
+       ylabel="energia na cząsteczkę [nK]")
+
+# ax.legend()
+plt.savefig(out_name / "Ek_compar_spatial.pdf")
 if verbose:
     plt.show()

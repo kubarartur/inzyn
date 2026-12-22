@@ -5,6 +5,7 @@ Run ``doit list`` to see the available per-dataset tasks. For example,
 """
 
 from pathlib import Path
+import subprocess
 import sys
 import json
 
@@ -41,6 +42,17 @@ DOIT_CONFIG = {
     "default_tasks": [f"plot_all:{dataset}" for dataset in DATASETS],
 }
 
+PLOTTER_PARAMS = [
+    {
+        "name": "verbose",
+        "short": "v",
+        "long": "verbose",
+        "default": False,
+        "type": bool,
+        "help": "Pass -v to the plotter.",
+    }
+]
+
 
 def _run_directories(dataset: str, kind: str) -> list[Path]:
     run_root = RAW_DIR / dataset / kind
@@ -72,6 +84,18 @@ def _output_directory(path: Path) -> None:
 
 def _command(script: str, *arguments: str) -> list[str]:
     return [sys.executable, str(SCRIPTS_DIR / script), *arguments]
+
+
+def _run_plotter(script: str, *arguments: str, verbose: bool = False) -> None:
+    command = _command(script, *arguments)
+    if verbose:
+        command.append("-v")
+
+    result = subprocess.run(command, capture_output=True, text=True)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    if result.returncode:
+        raise subprocess.CalledProcessError(result.returncode, command)
 
 
 def _plot_parameters(dataset: str) -> tuple[float, float, Path | None]:
@@ -158,8 +182,9 @@ def task_plot_time_evol():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                _command("plot_time_evol.py", str(parsed), str(output)),
+                (_run_plotter, ["plot_time_evol.py", str(parsed), str(output)]),
             ],
+            "params": PLOTTER_PARAMS,
             "file_dep": [
                 parsed,
                 *_script_dependencies(
@@ -180,8 +205,9 @@ def task_plot_ground_seek():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                _command("plot_ground_seek.py", str(parsed), str(output)),
+                (_run_plotter, ["plot_ground_seek.py", str(parsed), str(output)]),
             ],
+            "params": PLOTTER_PARAMS,
             "file_dep": [
                 parsed,
                 *_script_dependencies(
@@ -210,8 +236,9 @@ def task_plot_gs3D():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                _command("plot_gs3D.py", str(parsed), str(output)),
+                (_run_plotter, ["plot_gs3D.py", str(parsed), str(output)]),
             ],
+            "params": PLOTTER_PARAMS,
             "file_dep": [
                 parsed,
                 *_script_dependencies(
@@ -249,14 +276,15 @@ def task_plot_vdd_compar():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                _command(
+                (_run_plotter, [
                     "plot_vdd_compar.py",
                     str(parsed),
                     str(output),
                     str(config["HEIGHT"]),
                     str(config["NPART"]),
-                ),
+                ]),
             ],
+            "params": PLOTTER_PARAMS,
             "file_dep": file_dep,
             "targets": [
                 output / "vdd_vs_cont_cont_ext.pdf",
@@ -281,13 +309,14 @@ def task_plot_v_ext():
                 "name": dataset,
                 "actions": [
                     (_output_directory, [output]),
-                    _command(
+                    (_run_plotter, [
                         "plot_v_ext.py",
                         str(parsed_gs),
                         str(parsed_re),
                         str(output),
-                    ),
+                    ]),
                 ],
+                "params": PLOTTER_PARAMS,
                 "file_dep": [
                     parsed_gs,
                     parsed_re,
@@ -296,6 +325,47 @@ def task_plot_v_ext():
                 ],
                 "targets": [output / "V_ext_crosses.pdf",
                             output / "pancakeV.pdf"],
+                "task_dep": [
+                    f"parse_ground_seek:{dataset}",
+                    f"parse_time_evol:{dataset}",
+                ],
+            }
+
+
+def task_plot_dd_dopas():
+    """Fit the height to the dd pot and plot h on cross section"""
+    for dataset in DATASETS:
+        if ((dataset in TIME_EVOL_DATASETS)
+            and
+                (dataset in GROUND_SEEK_DATASETS)):
+
+            parsed_gs = PARSED_DIR / dataset / "ground_seek_runs.pickle"
+            parsed_re = PARSED_DIR / dataset / "time_evol_runs.pickle"
+            output = IMAGE_DIR / dataset / "dd_dopas"
+
+            config, config_file = _plot_parameters(dataset)
+            yield {
+                "name": dataset,
+                "actions": [
+                    (_output_directory, [output]),
+                    (_run_plotter, [
+                        "plot_dd_dopas.py",
+                        str(parsed_gs),
+                        str(parsed_re),
+                        str(output),
+                        str(config["HEIGHT"]),
+                        str(config["NPART"]),
+                    ]),
+                ],
+                "params": PLOTTER_PARAMS,
+                "file_dep": [
+                    parsed_gs,
+                    parsed_re,
+                    *_script_dependencies("plot_dd_dopas.py",
+                                          "unit_conv.py", "plt_setup.py"),
+                    config_file,
+                ],
+                "targets": [output / "dd_dopas.pdf"],
                 "task_dep": [
                     f"parse_ground_seek:{dataset}",
                     f"parse_time_evol:{dataset}",
@@ -312,12 +382,13 @@ def task_plot_re_gif():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                _command(
+                (_run_plotter, [
                     "plot_re_gif.py",
                     str(parsed_re),
                     str(output),
-                ),
+                ]),
             ],
+            "params": PLOTTER_PARAMS,
             "file_dep": [
                 parsed_re,
                 *_script_dependencies("plot_re_gif.py",
@@ -359,8 +430,15 @@ def task_plot_all():
             task_dep.extend([
                 f"plot_time_evol:{dataset}",
                 f"plot_vdd_compar:{dataset}",
-                f"plot_v_ext:{dataset}",
             ])
+        if ((dataset in TIME_EVOL_DATASETS)
+            and
+                (dataset in GROUND_SEEK_DATASETS)):
+            task_dep.extend([
+                f"plot_v_ext:{dataset}",
+                f"plot_dd_dopas:{dataset}"
+            ])
+
         yield {
             "name": dataset,
             "actions": None,

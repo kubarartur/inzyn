@@ -89,3 +89,4 @@ ax.set_ylabel("E [nK]")
 plt.savefig(out_name / "E_of_t.pdf")
 if verbose:
     plt.show()
+

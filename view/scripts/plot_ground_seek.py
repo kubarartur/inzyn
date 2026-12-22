@@ -97,6 +97,34 @@ plt.savefig(out_name / "psi_final_zcross.pdf")
 if verbose:
     plt.show()
 
+
+# ======================================================================
+# more collumns
+# ======================================================================
+collumns = []
+ns = [0, 1, 2, 3]
+for n in ns:
+    left_core = [slice(x-n, x+n+1, None) for x in l_max_loc[:2]]
+    n_core = (2*n+1)**2
+    collumn = np.zeros(rho_left.shape[2])
+    for i in range(rho_left.shape[2]):
+        collumn[i] = 1./n_core*np.sum(rho_left[*left_core, i])
+    collumns.append(collumn)
+
+fig, ax = plt.subplots()
+for collumn, n in zip(collumns, ns):
+    ax.plot(z_left, collumn,
+            label=fr"$<\rho>_{{{2*n+1}\times{2*n+1}}}(z)$")
+
+ax.set(xlabel=r"z [$\mu$ m]", ylabel=r"$\rho$ [1/$\mu m^3$]")
+ax.legend()
+plt.savefig(out_name / "psi_final_zcross_many.pdf")
+if verbose:
+    plt.show()
+
+# ======================================================================
+# text file with results
+# ======================================================================
 with open(out_name / "results.txt", "w") as f:
     n_part = runs[0]["n_part"]
     f.write("===============================================\n")
