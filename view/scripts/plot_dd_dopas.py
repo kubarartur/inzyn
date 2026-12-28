@@ -87,7 +87,6 @@ timestamps = np.concatenate(timestamps)*conv.jat_to_ms
 # ===================================================
 psi_final = gsruns[-1]["psi_final"]
 rho_final = np.abs(psi_final.values)**2*conv.dens2mum
-rho_max = np.max(rho_final)
 
 leftx = slice(None, int(rho_final.shape[0]/2), None)
 
@@ -125,7 +124,8 @@ if left_present and right_present:
     for i, h_eff in enumerate(test_heights):
         vdd_classic = evalVdd(xr - xl, h_eff, n_part)/n_part
         vdd_classic -= vdd_classic[0]
-        norms[i] = np.sqrt(dt*np.sum((vdd_classic - vdd_quant_inter)**2))
+        norms[i] = np.sqrt(1/vdd_classic.shape[0] *
+                           np.sum((vdd_classic - vdd_quant_inter)**2))
 
     # second step of finding min
     minloc = np.argmin(norms)
@@ -135,7 +135,8 @@ if left_present and right_present:
     for i, h_eff in enumerate(test_heights2):
         vdd_classic = evalVdd(xr - xl, h_eff, n_part)/n_part
         vdd_classic -= vdd_classic[0]
-        norms2[i] = dt*np.sum((vdd_classic - vdd_quant_inter)**2)
+        norms2[i] = 1/vdd_classic.shape[0] *\
+            np.sum((vdd_classic - vdd_quant_inter)**2)
 
     minloc2 = np.argmin(norms2)
     minh2 = test_heights2[minloc2]
@@ -144,38 +145,28 @@ if left_present and right_present:
     # ======================================================
     # corresponding points on the droplets's cross section
     # ======================================================
+    profile_peak = int(np.argmax(lmax1))
+
     def get_points(rho_value):
-        diff_val = np.abs(lmax1 - rho_halfmax)
-        halfx = diff_val.shape[0]//2
-        left = slice(None, halfx, None)
-        right = slice(halfx, None, None)
+        def crossing(values, positions):
+            low = np.minimum(values[:-1], values[1:])
+            high = np.maximum(values[:-1], values[1:])
+            indices = np.flatnonzero((low <= rho_value) & (rho_value <= high))
+            if indices.size == 0:
+                raise ValueError(
+                    f"No profile crossing at density {rho_value:g}")
 
-        minloc_left = np.argmin(diff_val[left])
-        minloc_right = np.argmin(diff_val[right])
+            i = indices[0]
+            value1, value2 = values[i:i + 2]
+            if value1 == value2:
+                return positions[i]
+            fraction = (rho_value - value1) / (value2 - value1)
+            return positions[i] + fraction * (positions[i + 1] - positions[i])
 
-        val1_left = lmax1[left][minloc_left] - rho_value
-        sign_left = 1 if val1_left > 0 else -1
-        val2_left = lmax1[left][minloc_left - sign_left] - rho_value
-
-        val1_right = lmax1[right][minloc_right] - rho_value
-        sign_right = 1 if val1_right > 0 else -1
-        val2_right = lmax1[right][minloc_right + sign_right] - rho_value
-
-        minz1_left = z_left[left][minloc_left]
-        minz2_left = z_left[left][minloc_left - sign_left]
-
-        minz1_right = z_left[right][minloc_right]
-        minz2_right = z_left[right][minloc_right + sign_right]
-
-        minz_left = (np.abs(val2_left)*minz1_left +
-                     np.abs(val1_left)*minz2_left) /\
-            (np.abs(val1_left) + np.abs(val2_left))
-
-        minz_right = (np.abs(val2_right)*minz1_right +
-                      np.abs(val1_right)*minz2_right) /\
-            (np.abs(val1_right) + np.abs(val2_right))
-
-        return minz_left, minz_right
+        return (
+            crossing(lmax1[profile_peak::-1], z_left[profile_peak::-1]),
+            crossing(lmax1[profile_peak:], z_left[profile_peak:]),
+        )
 
     # -----------------------------------------
     # FWHM
@@ -184,7 +175,8 @@ if left_present and right_present:
     FWHM = minz_right - minz_left
     # ------------------------------------------------------------
     # fitted width
-    rhos = np.linspace(0, rho_max, 1000)
+    min_rho = max(lmax1[0], lmax1[-1])
+    rhos = np.linspace(min_rho, lmax1[profile_peak], 1000)
     widths_diffs = np.zeros_like(rhos)
     for i, rho in enumerate(rhos):
         z_left_loc, z_right_loc = get_points(rho)
@@ -196,26 +188,29 @@ if left_present and right_present:
     fig, ax = plt.subplots(1, 2)
     ax = ax.ravel()
     ax[0].plot(test_heights, norms)
-    ax[0].plot(minh2, minnorm2, color="black",
-               linestyle=None, marker="x", markersize=4)
     ax[0].set(xlabel=r"efektywna wysokość dropletu [$\mu$m]",
-              ylabel=r"norma różnicy [$\text{nK}\cdot\text{ms}$]")
+              ylabel="RMSE [nK]")
+    bot, top = ax[0].get_ylim()
+    ax[0].set_ylim(0, top)
 
     ax[1].plot(z_left, lmax1,
                label=fr"$<\rho>_{{{2*n_core + 1}\times{2*n_core + 1}}}(z)$")
     ax[1].plot([minz_left, minz_right],
                [rho_halfmax, rho_halfmax],
-               linestyle="--", color="black",
+               linestyle="-", color="black",
                label=fr"FWHM: {FWHM:.2f}$~\mu\text{{m}}$")
 
     ax[1].plot([fitted_zleft, fitted_zright],
                [fitted_rho, fitted_rho],
-               linestyle="--", color="red",
+               linestyle="-", color="red",
                label=fr"$h_\text{{fit}}: {minh2:.2f}~\mu\text{{m}}$")
 
     ax[1].legend(loc="upper right")
     ax[1].set(xlabel=r"z [$\mu$m]",
               ylabel=r"$\rho~[1/\mu\text{m}^3]$")
+    bot, top = ax[1].get_ylim()
+    ax[1].set_ylim(0, top)
+
     print(f"FWHM is: {FWHM}")
     plt.savefig(out_name / "dd_dopas.pdf")
     if verbose:
