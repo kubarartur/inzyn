@@ -1,9 +1,10 @@
+
 import numpy as np
 import itertools
 
 import src.unit_conv as conv
-import src.dd_result as dd_res
 from src.plt_setup import def_mplt_style
+from src.simple import evalVdd
 
 import matplotlib.pyplot as plt
 from pathlib import Path
@@ -122,9 +123,7 @@ if left_present and right_present:
     norms = np.zeros_like(test_heights)
 
     for i, h_eff in enumerate(test_heights):
-        dd = dd_res.DD_result(h_eff, n_part)
-        vdd_classic = dd.eval_potential(xr - xl)/n_part
-
+        vdd_classic = evalVdd(xr - xl, h_eff, n_part)/n_part
         vdd_classic -= vdd_classic[0]
         norms[i] = np.sqrt(dt*np.sum((vdd_classic - vdd_quant_inter)**2))
 
@@ -134,10 +133,8 @@ if left_present and right_present:
     test_heights2 = np.linspace(0.9*minh, 1.1*minh, 100)
     norms2 = np.zeros_like(test_heights2)
     for i, h_eff in enumerate(test_heights2):
-        dd = dd_res.DD_result(h_eff, n_part)
-        vdd_classic = dd.eval_potential(xr - xl)/n_part
+        vdd_classic = evalVdd(xr - xl, h_eff, n_part)/n_part
         vdd_classic -= vdd_classic[0]
-
         norms2[i] = dt*np.sum((vdd_classic - vdd_quant_inter)**2)
 
     minloc2 = np.argmin(norms2)
@@ -224,19 +221,6 @@ if left_present and right_present:
     if verbose:
         plt.show()
 
-    with open(out_name / "rho_fit_result.txt", "w") as f:
-        f.write(f"rho max: {rho_max}\n")
-        f.write(f"fitted rho: {fitted_rho}\n")
-        f.write(f"fitted rho: {fitted_rho/rho_max}")
-        f.write(" of rho max\n")
-        mask = rho_final > fitted_rho
-        n_percent = np.sum(rho_final, where=mask)/np.sum(rho_final)
-        f.write(f"fraction of captured n: {n_percent}\n")
-
-    with open(out_name / "vdd_bestfit_obj.pickle", "wb") as f:
-        obj = dd_res.DD_result(minh2, n_part)
-        pickle.dump(obj, f)
-
     # ============================================
     # FWHMs
     # ============================================
@@ -251,7 +235,7 @@ if left_present and right_present:
         collumns.append(collumn)
 
     FWHMS = []
-    for collumn in collumns:
+    for cullum in collumns:
 
         rho_halfmax = 0.5*np.max(collumn)
 
@@ -264,18 +248,18 @@ if left_present and right_present:
         minloc_left = np.argmin(np.abs(diff_val[left]))
         minloc_right = np.argmin(np.abs(diff_val[right]))
 
-        val1_left = collumn[left][minloc_left] - rho_halfmax
+        val1_left = collumn[left][minloc_left]
         sign_left = 1 if val1_left > 0 else -1
-        val2_left = collumn[left][minloc_left - sign_left] - rho_halfmax
+        val2_left = collumn[left][minloc_left - sign_left]
         z1_left = z_left[left][minloc_left]
         z2_left = z_left[left][minloc_left - sign_left]
 
         # z_left slightly misleading it's about the droplet
-        val1_right = collumn[right][minloc_right] - rho_halfmax
+        val1_right = collumn[right][minloc_right]
         sign_right = 1 if val1_right > 0 else -1
-        val2_right = collumn[right][minloc_right + sign_right] - rho_halfmax
-        z1_right = z_left[right][minloc_right]
-        z2_right = z_left[right][minloc_right + sign_right]
+        val2_right = collumn[right][minloc_right + sign_right]
+        z1_right = z_left[left][minloc_right]
+        z2_right = z_left[left][minloc_right + sign_right]
 
         point_left = (z1_left*np.abs(val2_left) +
                       z2_left*np.abs(val1_left)) /\
@@ -292,7 +276,3 @@ if left_present and right_present:
             ax.plot([point_right, point_left],
                     [rho_halfmax, rho_halfmax])
             plt.show()
-
-    fig, ax = plt.subplots()
-    ax.plot([n*2 + 1 for n in ns], FWHMS, 'ko')
-    plt.savefig(out_name / "FWHMs.pdf")
