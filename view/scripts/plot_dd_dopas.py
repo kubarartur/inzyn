@@ -219,6 +219,19 @@ if left_present and right_present:
     # ============================================
     # FWHMs
     # ============================================
+    rho_max = np.max(rho_final)
+    with open(out_name / "rho_fit_result.txt", "w") as f:
+        f.write(f"rho max: {rho_max}\n")
+        f.write(f"fitted rho: {fitted_rho}\n")
+        f.write(f"fitted rho: {fitted_rho/rho_max}")
+        f.write(" of rho max\n")
+        mask = rho_final > fitted_rho
+        n_percent = np.sum(rho_final, where=mask)/np.sum(rho_final)
+        f.write(f"fraction of captured n: {n_percent}\n")
+
+    # ============================================
+    # FWHMs
+    # ============================================
     collumns = []
     ns = [0, 1, 2, 3, 4, 5, 6, 7]
     for n in ns:
@@ -271,3 +284,4 @@ if left_present and right_present:
             ax.plot([point_right, point_left],
                     [rho_halfmax, rho_halfmax])
             plt.show()
+
