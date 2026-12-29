@@ -101,9 +101,9 @@ fig, ax = plt.subplots()
 ax.plot(timestamps, vdd_quant - vdd_quant[0],
         label=r"$E_\text{{dd}}$")
 ax.plot(timestamps, vcont_quant - vcont_quant[0],
-        label=r"$E_\text{{kont.}}$")
+        label=r"$E_\text{{kont. SQ}}$")
 ax.plot(timestamps, vcont_ext_quant - vcont_ext_quant[0],
-        label=r"$E_\text{{kont. ext.}}$")
+        label=r"$E_\text{{kont. LHY.}}$")
 
 plt.legend(loc="lower left")
 ax.set(xlabel="czas [ms]", ylabel="E / liczba cząstek [nK]")
@@ -186,7 +186,7 @@ ax.plot(timestamps,
         label=r"$E_\text{dd}$")
 ax.plot(timestamps,
         vdd_quant - vdd_quant[0] + vcont_quant - vcont_quant[0],
-        label=r"$E_\text{dd} + E_\text{kont. full}$")
+        label=r"$E_\text{dd} + E_\text{kont.}$")
 
 if left_present and right_present:
     ax.plot(timestamps,
