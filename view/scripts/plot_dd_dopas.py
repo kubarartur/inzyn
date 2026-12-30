@@ -228,6 +228,8 @@ if left_present and right_present:
         mask = rho_final > fitted_rho
         n_percent = np.sum(rho_final, where=mask)/np.sum(rho_final)
         f.write(f"fraction of captured n: {n_percent}\n")
+        f.write("--------------------------------\n")
+        f.write(f"fitted_height: {minh2}\n")
 
     # ============================================
     # FWHMs
