@@ -88,10 +88,7 @@ def ekin(d, timestep):
     return ek
 
 
-t_final = 15
 nstep = 10000
-timestep = t_final/nstep
-
 ds = np.empty(nstep)
 xs = np.empty(nstep)
 
@@ -109,12 +106,19 @@ fnames = [
 params = [item["system_params"] for item in input_files]
 
 fig, axs = plt.subplots(len(fnames), 1)
-axs = axs.ravel()
+try:
+    axs = axs.ravel()
+except AttributeError:
+    axs = [axs]
+
 # ======================================
 # dynamics comparison
 # ======================================
 for i, (fname, system_params) in enumerate(zip(fnames, params)):
     ax = axs[i]
+    t_final = params[i]["t_final"]
+    timestep = t_final/nstep
+
     with open(fname, "rb") as f:
         reruns = pickle.load(f)
 
@@ -154,8 +158,6 @@ for i, (fname, system_params) in enumerate(zip(fnames, params)):
     timestamps = timestamps[1:]
     timestamps = np.concatenate(timestamps)*conv.jat_to_ms
 
-    t_final = timestamps[-1]
-
     ds[0] = d_quant[0]
     xs[0] = d_quant[0]/2
 
@@ -190,10 +192,17 @@ for i, (fname, system_params) in enumerate(zip(fnames, params)):
 fig.supxlabel("czas [ms]")
 fig.supylabel(r"odległość między dropletami [$\mu\text{m}$]")
 
-panels = ["a)", "b)", "c)"]
+panels = ["a)", "b)", "c)", "d)", "e)"]
+if len(fnames) > 1:
+    panels = panels[:len(fnames)]
+else:
+    panels = [""]
+
 for i, ax in enumerate(axs):
-    ax.set_ylim(1.5, 3.5)
-    ax.set_xlim(0, 15)
+    t_final = params[i]["t_final"]
+    y_top = params[i]["y_top"]
+    ax.set_ylim(1.5, y_top)
+    ax.set_xlim(0, t_final)
     ax.annotate(panels[i], [3.2, 3])
 plt.savefig(out_name / "dyn_compar.pdf")
 if verbose:

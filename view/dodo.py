@@ -182,7 +182,8 @@ def task_plot_time_evol():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                (_run_plotter, ["plot_time_evol.py", str(parsed), str(output)]),
+                (_run_plotter, ["plot_time_evol.py",
+                 str(parsed), str(output)]),
             ],
             "params": PLOTTER_PARAMS,
             "file_dep": [
@@ -205,7 +206,8 @@ def task_plot_ground_seek():
             "name": dataset,
             "actions": [
                 (_output_directory, [output]),
-                (_run_plotter, ["plot_ground_seek.py", str(parsed), str(output)]),
+                (_run_plotter, ["plot_ground_seek.py",
+                 str(parsed), str(output)]),
             ],
             "params": PLOTTER_PARAMS,
             "file_dep": [
@@ -431,6 +433,58 @@ def task_plot_dyn_compar():
         "actions": [
             (_output_directory, [output]),
             (_run_plotter, ["classical_evol.py", str(config_file)]),
+        ],
+        "params": PLOTTER_PARAMS,
+        "file_dep": [
+            config_file,
+            *input_files,
+            *_script_dependencies(
+                "classical_evol.py", "unit_conv.py", "plt_setup.py"
+            ),
+        ],
+        "targets": [output / "dyn_compar.pdf"],
+        "task_dep": task_dep,
+    }
+
+
+def task_plot_dyn_compar_notrap():
+    """Plot the manually configured classical-vs-quantum dynamics comparison
+    for the evolution withut V_x."""
+    config_file = PROJECT_DIR / "config" / "dyn_comp_notrap.conf"
+    config = json.loads(config_file.read_text(encoding="utf-8"))
+    input_files = [
+        Path(item["fname_re"])
+        if Path(item["fname_re"]).is_absolute()
+        else PROJECT_DIR / item["fname_re"]
+        for item in config["input_files"]
+    ]
+    output = Path(config["out_name"])
+    if not output.is_absolute():
+        output = PROJECT_DIR / output
+
+    options = list(dict.fromkeys(
+        option
+        for item in config["input_files"]
+        for option in item.get("options", [])
+    ))
+
+    task_dep = []
+    for path in input_files:
+        if (
+            path.name == "time_evol_runs.pickle"
+            and path.parent.parent == PARSED_DIR
+            and path.parent.name in TIME_EVOL_DATASETS
+        ):
+            task = f"parse_time_evol:{path.parent.name}"
+            if task not in task_dep:
+                task_dep.append(task)
+
+    return {
+        "actions": [
+            (_output_directory, [output]),
+            (_run_plotter, [
+                "classical_evol.py", str(config_file), *options
+            ]),
         ],
         "params": PLOTTER_PARAMS,
         "file_dep": [
